@@ -245,8 +245,6 @@ class Player(ABC):
         self.gold -= amount
         return True
 
-
-
     def hasEscaped(self) -> bool:
         """Player has reached east"""
         x, y = self.getPosition()
@@ -258,7 +256,7 @@ class Player(ABC):
 
     def formatStatus(self) -> str:
         """Formats Player for display and reports."""
-        place = "is not on a map" if self._map is None else f"at {self._position}"
+        place = "is not on a map" if self.map is None else f"at {self.position}"
         return (f"{self.getTypeName()} {place}: strength {self.currentStrength}/{self.maxStrength}, water {self.currentWater}/{self.maxWater}, food {self.currentFood}/{self.maxFood}, gold {self.gold}")
 
     def __str__(self) -> str: return self.formatStatus()
@@ -306,7 +304,7 @@ class Climber(Player):
     def getCostToEnter(self, square) -> tuple[int, int, int]:
         """Gets normal costs, then halves the movement cost (rounded up) if the square is a mountain."""
         movement, water, food = super().getCostToEnter(square)
-        if self.terrainType(square) == MOUNTAIN: movement = self._halveRoundingUp(movement)
+        if self.terrainType(square) == MOUNTAIN: movement = self.halveRoundingUp(movement)
         return (movement, water, food)
 
 
