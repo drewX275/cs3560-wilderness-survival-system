@@ -6,8 +6,8 @@ If the team later renames items&traders.py to items.py, remove this bridge.
 """
 
 import importlib.util
-from pathlib import Path
 import sys
+from pathlib import Path
 
 _source = Path(__file__).with_name("items&traders.py")
 _spec = importlib.util.spec_from_file_location("_wss_items_traders", _source)

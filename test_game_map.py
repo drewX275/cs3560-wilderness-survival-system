@@ -3,10 +3,10 @@
 import unittest
 
 from game_map import Map
-from items import FoodBonus, WaterBonus, GoldBonus, Trader
-from player import Climber, DesertStrider, Hunter, Camper
-from terrain import Terrain
+from items import FoodBonus, GoldBonus, Trader, WaterBonus
+from player import Camper, Climber, DesertStrider, Hunter
 from square import Square
+from terrain import Terrain
 from vision import Focused
 
 

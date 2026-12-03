@@ -6,7 +6,7 @@ The map is rectangular. x is the column (west to east) and y is the row
 
 import random
 
-from items import FoodBonus, WaterBonus, GoldBonus, Trader, SPECIAL_ITEM_TYPES
+from items import SPECIAL_ITEM_TYPES, FoodBonus, GoldBonus, Trader, WaterBonus
 from square import Square
 from terrain import Terrain
 
