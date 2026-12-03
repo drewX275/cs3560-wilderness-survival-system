@@ -1,13 +1,13 @@
 # GameEngine: set up, turn loops, status checks, and output for WSS.
 
 from brain import BRAIN_TYPES, ManualBrain
-from game_map import Map  #placeholder of Map file and class name
-from items import Trader  #placeholder of items files and trader class name
+from game_map import Map  
+from items import Trader  
 from player import PLAYER_TYPES
 from vision import VISION_TYPES
 
 DIFFICULTIES = ("easy", "medium", "hard") 
-MAX_DAYS = 1000 #stops a game
+MAX_DAYS = 1000 #day limit to stop game
 
 TERRAIN_CODES = {"plains": "pl", "mountain": "mt", "desert": "ds", "swamp": "sw", "forest": "fr"}
 
@@ -28,8 +28,8 @@ class GameEngine:
             print(f"  {i + 1}. {name}")
         difficulty = DIFFICULTIES[int(input("Difficulty number: ")) - 1]
 
-        self.map = Map(width, height, difficulty) #placeholder: map constructor
-        self.map.generate() #placeholder of Map method name
+        self.map = Map(width, height, difficulty) 
+        self.map.generate() 
 
         for i, playerClass in enumerate(PLAYER_TYPES):
             print(f"  {i + 1}. {playerClass.__name__}")
@@ -45,7 +45,7 @@ class GameEngine:
         self.player = playerType(visionType())
         brain = brainType(self.player)
         if hasattr(brain, "setEngine"): brain.setEngine(self)
-        self.player.setBrain(brain) #brain constructor placeholder
+        self.player.setBrain(brain) 
         self.player.placeOn(self.map, 0, height // 2)  # west edge, middle row
 
     def run(self):
@@ -71,24 +71,24 @@ class GameEngine:
     def handleSquareContents(self):
         """Uses any bonuses and starts a trade with any trader on the player's square."""
         square = self.player.getCurrentSquare()
-        for item in square.getItems(): #square place holder
-            if not item.canUse(self.currentDay): #item placehodler
+        for item in square.getItems(): 
+            if not item.canUse(self.currentDay): 
                 continue
             if isinstance(item, Trader):
-                self.player.getBrain().tradeWith(item) #Brain placeholder
+                self.player.getBrain().tradeWith(item)
             else:
-                item.use(self.player, self.currentDay) #item placeholder
+                item.use(self.player, self.currentDay) 
 
     def advanceDay(self):
         """Moves to the next day and refreshes traders and repeating items."""
         self.currentDay += 1
-        for y in range(self.map.getHeight()): #Map method name
+        for y in range(self.map.getHeight()): 
             for x in range(self.map.getWidth()):
                 for item in self.map.getSquare(x, y).getItems():
                     if isinstance(item, Trader):
-                        item.onNewDay() #Trader placeholder
-                    elif item.isRepeating(): #item place holder
-                        item.reset() #placeholder
+                        item.onNewDay() 
+                    elif item.isRepeating(): 
+                        item.reset() 
 
     def checkGameStatus(self):
         """Ends the game if the player escaped (east edge) or is exhausted."""
