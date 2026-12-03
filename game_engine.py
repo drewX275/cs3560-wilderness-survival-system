@@ -3,7 +3,7 @@
 from game_map import Map #placeholder of Map file and class name
 from player import PLAYER_TYPES
 from vision import VISION_TYPES
-from brain import BRAIN_TYPES #placeholder of Brain file and list of classes
+from brain import BRAIN_TYPES
 from items import Trader #placeholder of items files and trader class name
 
 DIFFICULTIES = ("easy", "medium", "hard") 
@@ -53,7 +53,11 @@ class GameEngine:
 
     def playTurn(self):
         """One turn is one day: the Brain acts, then the game updates."""
-        self.player.getBrain().makeMove() #brain method name placeholder
+        direction = self.player.getBrain().makeMove()
+        if direction is None:
+            self.player.rest()
+        else:
+            self.player.move(direction)
         self.handleSquareContents()
         self.checkGameStatus()
         self.displayGameState()
