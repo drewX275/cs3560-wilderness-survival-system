@@ -68,6 +68,18 @@ class StubMap:
         self.grid[(x, y)] = square
 
 
+class StubVisionCost:
+    """Minimal Vision stub with a configurable stat cost for boundary checks."""
+
+    def __init__(self, statCost: int) -> None:
+        self.statCost = statCost
+        self.player = None
+
+    def getStatCost(self) -> int: return self.statCost
+
+    def setPlayer(self, player) -> None: self.player = player
+
+
 class TestPlayer(unittest.TestCase):
     """Tests Player stat initialization, subclass modifiers, movement, resting, and caps."""
 
@@ -157,7 +169,7 @@ class TestPlayer(unittest.TestCase):
         merchant = Merchant(Focused())
         self.assertIn("is not on a map", merchant.formatStatus())
 
-        merchant.placeOn(self.game_map, 0, 0)
+        merchant.placeOn(self.gameMap, 0, 0)
         merchant.collectGold(5)  # 5 * 1.5 = 7.5 -> rounds to 8
         self.assertEqual(merchant.getGold(), 8)
         self.assertFalse(merchant.spendGold(9))
@@ -167,11 +179,54 @@ class TestPlayer(unittest.TestCase):
 
     def test_has_escaped(self) -> None:
         player = Camper(Focused())
-        player.placeOn(self.game_map, 2, 0)
+        player.placeOn(self.gameMap, 2, 0)
         self.assertFalse(player.hasEscaped())
 
-        player.placeOn(self.game_map, 3, 0)
+        player.placeOn(self.gameMap, 3, 0)
         self.assertTrue(player.hasEscaped())
+
+    def test_is_exhausted_when_cannot_move_or_rest(self) -> None:
+        for x in range(4):
+            for y in range(3): self.gameMap.setSquare(x, y, StubSquare(StubTerrain("cliff", (5, 5, 5))))
+
+        player = Camper(Focused())
+        player.placeOn(self.gameMap, 1, 1)
+        player.currentStrength = 0
+        player.currentWater = 0
+        player.currentFood = 0
+
+        self.assertFalse(player.canRest())
+        self.assertTrue(player.isExhausted())
+
+        # Giving enough water and food for resting (halveRoundingUp(5) = 3 each) means not exhausted.
+        player.currentWater = 3
+        player.currentFood = 3
+        self.assertTrue(player.canRest())
+        self.assertFalse(player.isExhausted())
+
+    def test_unplaced_player_and_invalid_stat_cost_assertions(self) -> None:
+        player = Camper(Focused())
+        with self.assertRaises(AssertionError): player.getMap()
+        with self.assertRaises(AssertionError): player.getPosition()
+        with self.assertRaises(AssertionError): player.move(Direction.EAST)
+        with self.assertRaises(AssertionError): player.rest()
+
+        # Negative vision stat cost and over-large stat cost should fail assertions.
+        with self.assertRaises(AssertionError): Camper(StubVisionCost(-1))
+        with self.assertRaises(AssertionError): Camper(StubVisionCost(20))
+
+        # Placing off-map should fail assertion.
+        with self.assertRaises(AssertionError): player.placeOn(self.gameMap, 4, 0)
+
+    def test_spend_water_and_spend_food_boundaries(self) -> None:
+        player = Camper(Focused())
+        self.assertTrue(player.spendWater(20))
+        self.assertEqual(player.getCurrentWater(), 0)
+        self.assertFalse(player.spendWater(1))
+
+        self.assertTrue(player.spendFood(20))
+        self.assertEqual(player.getCurrentFood(), 0)
+        self.assertFalse(player.spendFood(1))
 
 
 class TestVision(unittest.TestCase):
@@ -180,7 +235,7 @@ class TestVision(unittest.TestCase):
     def setUp(self) -> None:
         self.plains = StubTerrain("plains", (1, 1, 1))
         self.rough = StubTerrain("rough", (4, 1, 1))
-        self.gameMap = StubMap(5, 5, StubSquare(self.plains))
+        self.gameMap = StubMap(7, 7, StubSquare(self.plains))
 
     def test_vision_offsets_and_stat_costs(self) -> None:
         self.assertEqual(Focused().getVisibleOffsets(), FOCUSED_OFFSETS)
@@ -220,13 +275,39 @@ class TestVision(unittest.TestCase):
 
         # With KeenEyed at (1, 2), (3, 2) is furthest east (x=3) and 2 moves away.
         keenPlayer = Camper(KeenEyed())
-        keenPlayer.placeOn(self.game_map, 1, 2)
-        self.game_map.setSquare(3, 2, StubSquare(self.plains, gold=True))
+        keenPlayer.placeOn(self.gameMap, 1, 2)
+        self.gameMap.setSquare(3, 2, StubSquare(self.plains, gold=True))
         self.assertEqual(keenPlayer.getVision().closestGold().getDestination(), (3, 2))
+
+    def test_tie_breaking_furthest_east_on_equal(self) -> None:
+        player = Camper(FarSight())
+        player.placeOn(self.gameMap, 1, 3)
+        self.gameMap.setSquare(2, 2, StubSquare(self.plains, trader=True))
+        self.gameMap.setSquare(2, 4, StubSquare(self.plains, trader=True))
+
+        ranked = player.getVision().rankedPaths(self.gameMap, lambda sq: sq.hasTrader())
+        self.assertEqual(len(ranked), 2)
+        self.assertEqual(ranked[0].getDestination(), (2, 2))
+        self.assertEqual(ranked[1].getDestination(), (2, 4))
+
+    def test_far_sight_boundary_and_out_of_scope_target(self) -> None:
+        player = Camper(FarSight())
+        player.placeOn(self.gameMap, 2, 3)
+
+        self.assertIn((2, 0), FAR_SIGHT_OFFSETS)
+        self.assertNotIn((3, 0), FAR_SIGHT_OFFSETS)
+
+        self.gameMap.setSquare(5, 3, StubSquare(self.plains, gold=True))
+        self.assertTrue(player.getVision().closestGold().isEmpty())
+
+        self.gameMap.setSquare(4, 3, StubSquare(self.plains, gold=True))
+        found = player.getVision().closestGold()
+        self.assertFalse(found.isEmpty())
+        self.assertEqual(found.getDestination(), (4, 3))
 
     def test_easiest_path_prefers_lower_movement_cost(self) -> None:
         player = Camper(Focused())
-        player.placeOn(self.game_map, 1, 2)
+        player.placeOn(self.gameMap, 1, 2)
         self.gameMap.setSquare(2, 1, StubSquare(self.rough))
         self.gameMap.setSquare(2, 2, StubSquare(self.plains))
         self.gameMap.setSquare(2, 3, StubSquare(self.rough))
