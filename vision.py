@@ -80,6 +80,10 @@ class Vision(ABC):
         ranked = self.rank(gameMap, lambda square: True, self.cheapestOrder)
         return ranked[0] if ranked else Path.empty()
 
+    def lowestPath(self) -> Path:
+        """For easiestPath() so brains calling lowestPath() work across all Vision types."""
+        return self.easiestPath()
+
     def rankedPaths(self, gameMap, condition: Callable) -> list[Path]:
         """Finds a Path to every visible square that matches a condition, best first (closest: fewest moves, then lowest movement cost, then furthest east)"""
         return self.rank(gameMap, condition, self.closestOrder)

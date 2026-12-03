@@ -1,21 +1,82 @@
 """Brain and its subclasses"""
 
-from path import Path
-from direction import Direction
-from abc import ABC, abstractmethod
 import random
+from abc import ABC, abstractmethod
+
+from direction import Direction
+
 
 class Brain(ABC):
 
     def __init__(self, player):
         self.player = player
+        self.engine = None
         if player is not None:
             self.vision = player.getVision()
 
     def setPlayer(self, player):
         self.player = player
         self.vision = player.getVision()
+
+    def setEngine(self, engine): self.engine = engine
     
+    def tradeWith(self, trader):
+        """Negotiates with a Trader for needed water or food if the player has gold."""
+        if self.player is None or trader is None: return
+        if hasattr(trader, "isAvailable") and not trader.isAvailable():
+            print("[Trade] Trader is unavailable today.")
+            return
+        if self.player.getGold() <= 0:
+            print("[Trade] Skipped: no gold.")
+            return
+
+        missingWater = max(0, self.player.getMaxWater() - self.player.getCurrentWater())
+        missingFood = max(0, self.player.getMaxFood() - self.player.getCurrentFood())
+        if missingWater == 0 and missingFood == 0:
+            print("[Trade] Skipped: water and food are already full.")
+            return
+
+        waterRatio = self.player.getCurrentWater() / max(1, self.player.getMaxWater())
+        foodRatio = self.player.getCurrentFood() / max(1, self.player.getMaxFood())
+        if missingWater > 0 and (missingFood == 0 or waterRatio <= foodRatio): resource, needed = "water", missingWater
+        else: resource, needed = "food", missingFood
+
+        stock = trader.getStock(resource)
+        if stock <= 0:
+            other = "food" if resource == "water" else "water"
+            otherNeeded = missingFood if resource == "water" else missingWater
+            if otherNeeded > 0 and trader.getStock(other) > 0: resource, needed, stock = other, otherNeeded, trader.getStock(other)
+            else:
+                print("[Trade] Skipped: trader has no stock for needed supplies.")
+                return
+
+        amount = min(needed, stock)
+        while amount > 0 and trader.getAskingPrice(self.player, resource, amount) > self.player.getGold(): amount -= 1
+        if amount <= 0:
+            print("[Trade] Skipped: cannot afford asking price for any units.")
+            return
+
+        offer = trader.getLowestPrice(self.player, resource, amount)
+        offer = min(offer, self.player.getGold())
+        maxRounds = getattr(trader, "maxPatience", 3) + 1
+        for _ in range(maxRounds):
+            if offer > self.player.getGold():
+                print("[Trade] Stopped: counter-offer exceeded available gold.")
+                break
+            status, counterOrPaid = trader.propose(self.player, resource, amount, offer)
+            if status == "accepted":
+                print(f"[Trade] Bought {amount} {resource} for {counterOrPaid} gold.")
+                return
+            if status == "refused":
+                print(f"[Trade] Trader refused offer for {amount} {resource}.")
+                return
+            if status == "counter":
+                print(f"[Trade] Trader countered with {counterOrPaid} gold for {amount} {resource}.")
+                if counterOrPaid > self.player.getGold():
+                    print("[Trade] Stopped: counter-offer exceeds available gold.")
+                    break
+                offer = counterOrPaid
+
     @abstractmethod
     def makeMove(self):
         pass
@@ -127,6 +188,10 @@ class ManualBrain(Brain):
         print(f"Strength {player.getCurrentStrength()}/{player.getMaxStrength()} | "
               f"Water {player.getCurrentWater()}/{player.getMaxWater()} | "
               f"Food {player.getCurrentFood()}/{player.getMaxFood()} | Gold {player.getGold()}")
+        if self.engine is not None and hasattr(self.engine, "formatVisibleGrid"):
+            print(self.engine.formatVisibleGrid())
+            return
+
         print("Visible tiles:")
 
         visible = self.vision.lookAround(player.getMap(), player.getPosition())
@@ -139,7 +204,6 @@ class ManualBrain(Brain):
             ) if present]
             description = ", ".join(contents) if contents else "empty"
             print(f"  {position}: {visibleSquare.getTerrain().getType()}, {description}")
-
 
 BRAIN_TYPES = (GreedyBrain, HungryBrain, ThirstyBrain, ShortBrain, LowestBrain, ManualBrain)
 
