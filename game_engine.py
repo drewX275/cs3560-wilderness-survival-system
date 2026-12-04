@@ -1,13 +1,13 @@
 # GameEngine: set up, turn loops, status checks, and output for WSS.
 
-from brain import BRAIN_TYPES, ManualBrain
-from game_map import Map  
-from items import Trader  
+from brain import BRAIN_TYPES
+from game_map import Map
+from items import Trader
 from player import PLAYER_TYPES
 from vision import VISION_TYPES
 
 DIFFICULTIES = ("easy", "medium", "hard") 
-MAX_DAYS = 1000 #day limit to stop game
+MAX_DAYS = 1000
 
 TERRAIN_CODES = {"plains": "pl", "mountain": "mt", "desert": "ds", "swamp": "sw", "forest": "fr"}
 
@@ -28,8 +28,8 @@ class GameEngine:
             print(f"  {i + 1}. {name}")
         difficulty = DIFFICULTIES[int(input("Difficulty number: ")) - 1]
 
-        self.map = Map(width, height, difficulty) 
-        self.map.generate() 
+        self.map = Map(width, height, difficulty)
+        self.map.generate()
 
         for i, playerClass in enumerate(PLAYER_TYPES):
             print(f"  {i + 1}. {playerClass.__name__}")
@@ -45,8 +45,8 @@ class GameEngine:
         self.player = playerType(visionType())
         brain = brainType(self.player)
         if hasattr(brain, "setEngine"): brain.setEngine(self)
-        self.player.setBrain(brain) 
-        self.player.placeOn(self.map, 0, height // 2)  # west edge, middle row
+        self.player.setBrain(brain)
+        self.player.placeOn(self.map, 0, height // 2)
 
     def run(self):
         """Plays one whole game."""
@@ -71,24 +71,24 @@ class GameEngine:
     def handleSquareContents(self):
         """Uses any bonuses and starts a trade with any trader on the player's square."""
         square = self.player.getCurrentSquare()
-        for item in square.getItems(): 
-            if not item.canUse(self.currentDay): 
+        for item in square.getItems():
+            if not item.canUse(self.currentDay):
                 continue
             if isinstance(item, Trader):
                 self.player.getBrain().tradeWith(item)
             else:
-                item.use(self.player, self.currentDay) 
+                item.use(self.player, self.currentDay)
 
     def advanceDay(self):
         """Moves to the next day and refreshes traders and repeating items."""
         self.currentDay += 1
-        for y in range(self.map.getHeight()): 
+        for y in range(self.map.getHeight()):
             for x in range(self.map.getWidth()):
                 for item in self.map.getSquare(x, y).getItems():
                     if isinstance(item, Trader):
-                        item.onNewDay() 
-                    elif item.isRepeating(): 
-                        item.reset() 
+                        item.onNewDay()
+                    elif item.isRepeating():
+                        item.reset()
 
     def checkGameStatus(self):
         """Ends the game if the player escaped (east edge) or is exhausted."""
@@ -117,7 +117,7 @@ class GameEngine:
         minX, maxX = min(xs), max(xs)
         minY, maxY = min(ys), max(ys)
 
-        lines = [f"  Vision ({self.player.getVision().getTypeName()}) around ({px}, {py}) [N=up (-y), S=down (+y), W=left (-x), E=right (+x)]:"]
+        lines = []
         header = "    y\\x | " + " ".join(f"x={x:<2}" for x in range(minX, maxX + 1))
         lines.append(header)
         lines.append("  " + "-" * (len(header) - 2))
@@ -130,7 +130,9 @@ class GameEngine:
                 else: rowCells.append(" .. ")
             lines.append(f"  y={y:<2}  | " + " ".join(rowCells))
 
-        lines.append("  Legend: [@ ]=You | [ .. ]=Not visible/in box | Terrain: pl=plains mt=mountain ds=desert sw=swamp fr=forest | Contents: F=food W=water B=food+water G=gold T=trader .=none")
+        lines.append("      Legend: [@ ] You   [ .. ] Out of sight/box")
+        lines.append("         Terrain: pl = plains   mt = mountain   ds = desert   sw = swamp   fr = forest")
+        lines.append("         Items:   F = food     W = water      B = food+water   G = gold     T = trader   . = none")
 
         if visible:
             details = []
@@ -139,8 +141,6 @@ class GameEngine:
                 contents = [name for name, present in (("food", sq.hasFood()), ("water", sq.hasWater()), ("gold", sq.hasGold()), ("trader", sq.hasTrader())) if present]
                 extra = f" ({', '.join(contents)})" if contents else ""
                 details.append(f"({vx},{vy}) [dx={dx:+d},dy={dy:+d}]: {sq.getTerrain().getType()}{extra}")
-            lines.append("  Visible: " + " ; ".join(details))
-        else: lines.append("  Visible: none")
 
         return "\n".join(lines)
 
@@ -149,14 +149,13 @@ class GameEngine:
         print(self.formatVisibleGrid())
 
     def displayGameState(self):
-        """Prints the day, the player's location, its supplies, and (for ManualBrain) the visual grid."""
+        """Prints the day, the player's location and its supplies."""
         p = self.player
         terrain = p.getCurrentSquare().getTerrain().getType()
         print(f"Day {self.currentDay} | {p.getTypeName()} at {p.getPosition()} on {terrain} | "
               f"STR {p.getCurrentStrength()}/{p.getMaxStrength()} "
               f"WAT {p.getCurrentWater()}/{p.getMaxWater()} "
               f"FOOD {p.getCurrentFood()}/{p.getMaxFood()} | Gold {p.getGold()}")
-        if isinstance(p.getBrain(), ManualBrain): self.displayVisibleGrid()
 
     def displayResult(self):
         """Prints how the game ended."""
